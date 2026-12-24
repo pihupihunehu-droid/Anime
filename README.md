@@ -1,53 +1,122 @@
-# Hiotaku · Hindi Anime Direct (Stremio Addon)
+# Hiotaku Hindi Anime Direct
 
-Stremio-compatible addon built with `stremio-addon-sdk` for **Hiotaku**, using the **Hindi** catalog of Hello Anime / Blakite (`blakiteapi.xyz`), exposing **direct HLS (`.m3u8`) and MP4 CDN streams** — no embed iframes.
+Stremio-compatible addon that exposes the Hindi catalog of Hello Anime / Blakite (`blakiteapi.xyz`) with direct HLS and MP4 stream URLs. It is intended for Hiotaku and Stremio clients that support the Stremio add-on protocol. No embed player or iframe is returned in the stream response.
 
-Icon: `https://cdn.rafled.com/anime-icons/images/SCQns4FuDQOE.jpg` (`logo` + legacy `icon` in manifest).
+## Features
 
-## Run locally
+- Three Hindi catalogs (movies, series, dramas) filtered to `ORG`, `Fandub`, and `Hindi Subbed` entries, with `search`, `skip`, and `genre` extras.
+- Metadata with poster, backdrop, synopsis, genres, release year, and episode lists derived from the catalog's season/episode map.
+- Direct CDN stream URLs built from the upstream `dataId`, `format`, `qid`, and byte `ranges`: HLS playlists for `M3U8` sources and progressive MP4 for `MP4` sources, sorted highest quality first.
+- Health endpoint (`/healthz`) for process monitoring and Render health checks.
+- Landed install page generated from the manifest.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Client[Hiotaku / Stremio client] -->|HTTP JSON| Addon[this addon]
+  Addon -->|getAllAnime.php| Catalog[blakiteapi.xyz]
+  Addon -->|get.php| StreamMeta[blakiteapi.xyz]
+  Addon -->|direct HLS / MP4 URL| Client
+  Client -->|media request| CDN[hugh.cdn.rumble.cloud]
+```
+
+The addon is stateless. Catalog data is cached in memory for 30 minutes and resolved stream metadata for 5 minutes; no database or persistent storage is used.
+
+## Technology Stack
+
+- Node.js 18+ (tested on Node 22)
+- `express` 4 and `stremio-addon-sdk` 1.6.10
+- Native `fetch` for upstream HTTP requests
+
+## Prerequisites
+
+- Node.js 18 or newer and npm.
+- Network access to `blakiteapi.xyz` and `hugh.cdn.rumble.cloud`.
+
+## Installation
 
 ```bash
-npm install --no-bin-links   # --no-bin-links needed on sdcard/FUSE filesystems
+git clone https://github.com/pihupihunehu-droid/Anime.git
+cd Anime
+npm install
 npm start
 ```
 
-Open **http://localhost:7000/** and click **Install** (or `stremio://localhost:7000/manifest.json` on desktop). To use Stremio Web, the addon must be publicly reachable over HTTPS; e.g. via a tunnel (`cloudflared tunnel --url http://localhost:7000`), then install `https://<tunnel>/manifest.json`.
+On filesystems that do not support symlinks (such as Android `/sdcard` FUSE), use `npm install --no-bin-links`.
 
-Set `PORT` to change the listening port. Set `PUBLISH_TO_CENTRAL=1 PUBLIC_HOST=your.host` to submit the manifest to Stremio's community addon collection.
+The server binds to `0.0.0.0:7000` by default and prints the local manifest URL on startup.
 
-Health check: `GET /healthz` → `{ status: "ok", id, version, uptime, timestamp }` (used by `render.yaml`).
+## Configuration
 
-## Deploy to Render
+Environment variables are read directly by `index.js`. No `.env` loader is bundled; set them in the process environment or in the hosting platform's settings.
 
-`render.yaml` is a Render Blueprint. Push this repo to GitHub, then in Render choose **New + → Blueprint** and select the `Anime` repository. Render auto-detects `render.yaml`, runs `npm install`, starts `npm start` on the injected `PORT`, and monitors `/healthz`. The resulting URL is `https://<service-name>.onrender.com/manifest.json`.
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `PORT` | No | `7000` | HTTP listening port; Render injects this automatically. |
+| `HOST` | No | `0.0.0.0` | Bind address. |
+| `PUBLISH_TO_CENTRAL` | No | unset | When set to a non-empty value at startup, calls `publishToCentral` with `https://<PUBLIC_HOST>/manifest.json`. |
+| `PUBLIC_HOST` | Only with `PUBLISH_TO_CENTRAL` | unset | Public hostname used for the Stremio community add-on submission. |
 
-## What it serves
+`render.yaml` additionally sets `NODE_ENV=production`; the application code does not read it.
 
-| Resource | Path | Source |
-|---|---|---|
-| Manifest | `/manifest.json` | static |
-| Catalog | `/catalog/{movie\|series}/hindi-{movies\|series\|dramas}.json` | `https://blakiteapi.xyz/api/getAllAnime.php` (filtered to `ORG`, `Fandub`, `Hindi Subbed`) |
-| Meta | `/meta/{type}/ha:{tmdbId}.json` | same catalog + `seasons`/`rid` → `videos` |
-| Stream | `/stream/movie/ha:{tmdbId}.json` | `https://blakiteapi.xyz/api/get.php?tmdbId={tmdbId}` |
-| Stream | `/stream/series/ha:{tmdbId}:{season}:{episode}.json` | `https://blakiteapi.xyz/api/get.php?id={season}-{episode}&tmdbId={tmdbId}` |
+No credentials or API keys are required.
 
-Catalog extras: `search`, `skip`, `genre` (Hindi language labels + TMDB genres).
+## Usage
 
-## Direct stream construction
+Open `http://localhost:7000/` to use the generated install page, or install `http://localhost:7000/manifest.json` (desktop Stremio: `stremio://localhost:7000/manifest.json`). Stremio Web and mobile clients require the addon to be served over HTTPS. For a local tunnel, use a tool such as `cloudflared` and install the resulting `https://<host>/manifest.json` URL.
 
-`api/get.php` returns `dataId`, `format`, `qid`, and byte `ranges`. Stream URLs point straight at `https://hugh.cdn.rumble.cloud/video/`:
+## API Reference
 
-- `M3U8`: `{CDN}{dataId}.{code}.tar?r_file=chunklist.m3u8&r_type=application%2Fvnd.apple.mpegurl&r_range={start-end}`
-- `MP4`: `{CDN}{dataId}.{code}.mp4` (HTTP Range supported)
+All responses include `Access-Control-Allow-Origin: *`. Item IDs use the `ha:` prefix; episode video IDs append `:{season}:{episode}`.
 
-Quality codes: `240→oaa`, `360→baa`, `480→caa`, `720→gaa`, `1080→haa`. Highest quality is listed first; `bingeGroup` keeps the same quality across episodes.
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/manifest.json` | Add-on manifest (`id`, `logo`, `resources`, `types`, `catalogs`). |
+| GET | `/healthz` | Health check: `{"status":"ok","id":"com.hiotaku.hindi.direct","version":"1.0.0","uptime":0,"timestamp":"..."}`. |
+| GET | `/` | HTML install page. |
+| GET | `/catalog/movie/hindi-movies.json` | Hindi movie previews (100 per page). |
+| GET | `/catalog/series/hindi-series.json` | Hindi series previews (100 per page). |
+| GET | `/catalog/movie/hindi-dramas.json` | Hindi drama previews (100 per page). |
+| GET | `/meta/{type}/ha:{tmdbId}.json` | Full metadata; series responses include `videos`. |
+| GET | `/stream/movie/ha:{tmdbId}.json` | Direct streams for a movie. |
+| GET | `/stream/series/ha:{tmdbId}:{season}:{episode}.json` | Direct streams for a series episode. |
 
-## Quick check
+Catalog routes accept `extra` path segments: `search=<query>`, `skip=<offset>`, and `genre=<value>`. Multiple extras are separated by `&` (for example `/catalog/series/hindi-series/search=dragon&genre=Action.json`).
+
+Stream URLs are constructed from the `dataId`, `format`, `qid`, and `ranges` fields returned by `https://blakiteapi.xyz/api/get.php`:
+
+- `M3U8`: `https://hugh.cdn.rumble.cloud/video/{dataId}.{code}.tar?r_file=chunklist.m3u8&r_type=application%2Fvnd.apple.mpegurl&r_range={start-end}`
+- `MP4`: `https://hugh.cdn.rumble.cloud/video/{dataId}.{code}.mp4`
+
+Quality codes are `240=oaa`, `360=baa`, `480=caa`, `720=gaa`, `1080=haa`. HLS streams set `behaviorHints.notWebReady: true`; MP4 streams allow direct web playback. Each quality has a `bingeGroup` so the selected quality persists between episodes.
+
+Upstream endpoints discovered during development are documented in [helloanime_endpoints.json](helloanime_endpoints.json).
+
+Examples:
 
 ```bash
-curl http://localhost:7000/manifest.json
+curl http://localhost:7000/healthz
 curl 'http://localhost:7000/catalog/series/hindi-series/search=first%20dragon.json'
 curl http://localhost:7000/meta/series/ha:105869.json
 curl http://localhost:7000/stream/series/ha:105869:1:1.json
 curl http://localhost:7000/stream/movie/ha:012477.json
 ```
+
+## Deployment
+
+`render.yaml` defines a Render Blueprint for a free Node web service in the `singapore` region, running `npm install` and `npm start` with `healthCheckPath: /healthz`. In Render, choose **New + → Blueprint** and select this repository.
+
+## Limitations
+
+- Stream availability and quality ranges depend on third-party upstream services; individual range entries returned by `get.php` may be expired or unplayable even when the endpoint responds successfully.
+- Metadata is sourced from the upstream catalog; TMDB IDs are used as internal item IDs and are not IMDb IDs.
+- No automated test suite or CI workflow is configured yet.
+
+## Security
+
+No credentials are stored in the repository. The addon does not require authentication and does not proxy arbitrary user-supplied URLs; upstream hostnames and CDN paths are fixed in `lib/blakite.js`.
+
+## License
+
+`package.json` declares `MIT`, but no `LICENSE` file is included in the repository yet.
