@@ -25,7 +25,7 @@ The addon is stateless. Catalog data is cached in memory for 30 minutes and reso
 
 ## Technology Stack
 
-- Node.js 18+ (tested on Node 22)
+- Node.js 18–26 (pinned to `22.22.1` for deployment via `.node-version` and `render.yaml`)
 - `express` 4 and `stremio-addon-sdk` 1.6.10
 - Native `fetch` for upstream HTTP requests
 
@@ -58,7 +58,7 @@ Environment variables are read directly by `index.js`. No `.env` loader is bundl
 | `PUBLISH_TO_CENTRAL` | No | unset | When set to a non-empty value at startup, calls `publishToCentral` with `https://<PUBLIC_HOST>/manifest.json`. |
 | `PUBLIC_HOST` | Only with `PUBLISH_TO_CENTRAL` | unset | Public hostname used for the Stremio community add-on submission. |
 
-`render.yaml` additionally sets `NODE_ENV=production`; the application code does not read it.
+`render.yaml` also sets `NODE_VERSION=22.22.1` (matching [.node-version](.node-version)), `NODE_ENV=production`, and `HOST=0.0.0.0`; the application code does not read `NODE_VERSION` or `NODE_ENV`. `PORT` is injected by Render and must not be hardcoded in the Blueprint.
 
 No credentials or API keys are required.
 
@@ -73,7 +73,7 @@ All responses include `Access-Control-Allow-Origin: *`. Item IDs use the `ha:` p
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/manifest.json` | Add-on manifest (`id`, `logo`, `resources`, `types`, `catalogs`). |
-| GET | `/healthz` | Health check: `{"status":"ok","id":"com.hiotaku.hindi.direct","version":"1.0.0","uptime":0,"timestamp":"..."}`. |
+| GET | `/healthz` | Liveness check for Render: `{"status":"ok","id":"com.hiotaku.hindi.direct","version":"1.0.0","uptime":0,"timestamp":"..."}`. Does not query upstream services. |
 | GET | `/` | HTML install page. |
 | GET | `/catalog/movie/hindi-movies.json` | Hindi movie previews (100 per page). |
 | GET | `/catalog/series/hindi-series.json` | Hindi series previews (100 per page). |
@@ -105,7 +105,9 @@ curl http://localhost:7000/stream/movie/ha:012477.json
 
 ## Deployment
 
-`render.yaml` defines a Render Blueprint for a free Node web service in the `singapore` region, running `npm install` and `npm start` with `healthCheckPath: /healthz`. In Render, choose **New + → Blueprint** and select this repository.
+[render.yaml](render.yaml) defines a Render Blueprint for a single free Node web service named `hiotaku-hindi-direct` in the `singapore` region, deploying the `main` branch on every commit (`autoDeployTrigger: commit`). It runs `npm ci --omit=dev` at build time and `npm start` at runtime, with `/healthz` as the HTTP health check. Render injects `PORT` automatically; no secrets or custom domains are configured.
+
+To deploy, in Render choose **New + → Blueprint** and select `pihupihunehu-droid/Anime`. The addon manifest will be available at `https://hiotaku-hindi-direct.onrender.com/manifest.json` (the exact `onrender.com` subdomain is assigned by Render).
 
 ## Limitations
 

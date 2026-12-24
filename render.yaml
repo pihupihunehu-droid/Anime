@@ -1,13 +1,23 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploy in Render via New + -> Blueprint -> select this repository.
 services:
   - type: web
     name: hiotaku-hindi-direct
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm install
+    branch: main
+    autoDeployTrigger: commit
+
+    # Reproducible dependency install from package-lock.json
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /healthz
+
+    # PORT is injected automatically by Render (default 10000) and read by index.js.
     envVars:
+      - key: NODE_VERSION
+        value: 22.22.1
       - key: NODE_ENV
         value: production
       - key: HOST
