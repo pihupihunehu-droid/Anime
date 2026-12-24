@@ -5,7 +5,7 @@ Stremio-compatible addon that exposes the Hindi catalog of Hello Anime / Blakite
 ## Features
 
 - Three Hindi catalogs (movies, series, dramas) filtered to `ORG`, `Fandub`, and `Hindi Subbed` entries, with `search`, `skip`, and `genre` extras.
-- Metadata with poster, backdrop, synopsis, genres, release year, and episode lists derived from the catalog's season/episode map.
+- Metadata with poster, backdrop, synopsis, genres, release year, and full episode lists built from each season's `totalEpisodes` (union with `rid` entries). Episodes with no upstream stream return an empty `streams` array rather than a broken URL.
 - Direct CDN stream URLs built from the upstream `dataId`, `format`, `qid`, and byte `ranges`: HLS playlists for `M3U8` sources and progressive MP4 for `MP4` sources, sorted highest quality first.
 - Health endpoint (`/healthz`) for process monitoring and Render health checks.
 - Landed install page generated from the manifest.
