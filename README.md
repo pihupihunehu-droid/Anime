@@ -125,7 +125,7 @@ The addon manifest will be available at `https://hiotaku-hindi-direct.onrender.c
 
 ## Limitations
 
-- Stream availability and quality ranges depend on third-party upstream services; individual range entries returned by `get.php` may be expired or unplayable even when the endpoint responds successfully.
+- Stream availability and quality ranges depend on third-party upstream services; individual range entries returned by `get.php` may be expired or unplayable even when the endpoint responds successfully. Episodes missing from `get.php` (for example `The Ramparts of Ice` S1E7/S1E8) also return an empty `dataId` on Blakite's own embed page and yield `streams: []`. The legacy Ruby (`rubyvidhub.com`) fallback referenced in old Hello Anime scripts is no longer usable: it redirects to a different host with Cloudflare 403 on embed paths, and the current streaming page does not provide Ruby EID data.
 - Metadata is sourced from the upstream catalog; TMDB IDs are used as internal item IDs and are not IMDb IDs.
 - No automated test suite or CI workflow is configured yet.
 
