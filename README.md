@@ -107,7 +107,21 @@ curl http://localhost:7000/stream/movie/ha:012477.json
 
 [render.yaml](render.yaml) defines a Render Blueprint for a single free Node web service named `hiotaku-hindi-direct` in the `singapore` region, deploying the `main` branch on every commit (`autoDeployTrigger: commit`). It runs `npm ci --omit=dev` at build time and `npm start` at runtime, with `/healthz` as the HTTP health check. Render injects `PORT` automatically; no secrets or custom domains are configured.
 
-To deploy, in Render choose **New + → Blueprint** and select `pihupihunehu-droid/Anime`. The addon manifest will be available at `https://hiotaku-hindi-direct.onrender.com/manifest.json` (the exact `onrender.com` subdomain is assigned by Render).
+To deploy, in Render choose **New + → Blueprint** and select `pihupihunehu-droid/Anime`; Render reads `render.yaml` and creates the web service automatically. Do not use **New Static Site** — this project runs a Node/Express server and has no static build output or publish directory.
+
+If configuring manually instead of using the Blueprint, choose **New + → Web Service** with:
+
+| Field | Value |
+| --- | --- |
+| Runtime | Node |
+| Branch | `main` |
+| Root Directory | leave blank |
+| Build Command | `npm ci --omit=dev` |
+| Start Command | `npm start` |
+| Health Check Path | `/healthz` |
+| Environment Variables | `NODE_VERSION=22.22.1`, `NODE_ENV=production`, `HOST=0.0.0.0` (`PORT` is injected by Render) |
+
+The addon manifest will be available at `https://hiotaku-hindi-direct.onrender.com/manifest.json` (the exact `onrender.com` subdomain is assigned by Render).
 
 ## Limitations
 
