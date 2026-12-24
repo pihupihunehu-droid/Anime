@@ -1,0 +1,148 @@
+{
+  "site": "https://helloanime.in/",
+  "generated": "2026-12-24",
+  "method": "static extraction from app.js and streaming.html inline scripts + live HTTP probes",
+  "api_endpoints": [
+    {
+      "name": "blakite_catalog",
+      "method": "GET",
+      "url": "https://blakiteapi.xyz/api/getAllAnime.php",
+      "params": {},
+      "response": "JSON {success, data:{movies, series, dramas}}",
+      "status": 200,
+      "size_bytes": 513515,
+      "source": "app.js BLAKITE_CFG.apiUrl (Hindi mode catalog)"
+    },
+    {
+      "name": "anikoto_base_json",
+      "method": "GET",
+      "url": "https://helloanime.in/data/anikoto_all.json",
+      "params": {},
+      "response": "JSON {ts, total, total_pages, data:[...8665 items]}",
+      "status": 200,
+      "size_bytes": 5690386,
+      "source": "app.js ANIKOTO_CFG.baseJsonUrl (English mode base catalog)"
+    },
+    {
+      "name": "anikoto_all",
+      "method": "GET",
+      "url": "https://helloanime.in/anikoto/all",
+      "params": {},
+      "response": "JSON {ok, fallback, data, total, ts}",
+      "status": 200,
+      "size_bytes": 5690395,
+      "source": "live probe / Anikoto proxy"
+    },
+    {
+      "name": "anikoto_all_delta",
+      "method": "GET",
+      "url": "https://helloanime.in/anikoto/all?delta=1&from={from}&to={to}",
+      "params": {"delta": "1", "from": "page start", "to": "page end"},
+      "response": "JSON {ok, delta, fallback, from, to, total_pages, base_ts, total, ts, data}",
+      "status": 200,
+      "source": "app.js AnikotoAPI.ensurePages / streaming_script_11.js"
+    },
+    {
+      "name": "anikoto_series",
+      "method": "GET",
+      "url": "https://helloanime.in/anikoto/series/{id}",
+      "params": {"id": "Anikoto numeric anime id (e.g. 8898)"},
+      "response": "JSON {ok, anikoto_domains:[...], data:{anime, episodes:[{..., embed_url:{sub,dub}}]}}",
+      "status": 200,
+      "verified_example": "https://helloanime.in/anikoto/series/8898",
+      "source": "app.js AnikotoAPI.getSeries / streaming_script_11.js,12.js"
+    },
+    {
+      "name": "blakite_episode_data",
+      "method": "GET",
+      "url": "https://blakiteapi.xyz/api/get.php",
+      "params": {
+        "tmdbId": "TMDB id from getAllAnime.php (movie: ?tmdbId=012477; series: ?id={season}-{episode}&tmdbId=105869)"
+      },
+      "response": "JSON {success, data:{animeTitle, tmdbId, type, language, seasonNumber, episodeNumber, title, dataId, qid, quality, format, ranges, poster, backdrop}}",
+      "status": 200,
+      "verified_examples": [
+        "https://blakiteapi.xyz/api/get.php?id=1-1&tmdbId=105869 (Hindi series ORG, M3U8)",
+        "https://blakiteapi.xyz/api/get.php?tmdbId=012477 (Hindi Fan Dub movie, MP4)"
+      ],
+      "source": "blakiteapi.xyz/stream/ and /download/ inline scripts"
+    },
+    {
+      "name": "blakite_track_view",
+      "method": "POST",
+      "url": "https://blakiteapi.xyz/api/trackView.php",
+      "body": {"animeTitle": "...", "tmdbId": "...", "action": "embed", "isMovie": true, "uniqueId": "optional"},
+      "response": "telemetry",
+      "source": "blakiteapi.xyz/embed/ and /download/ inline scripts"
+    },
+    {
+      "name": "megaplay_embed",
+      "method": "GET",
+      "url": "https://megaplay.buzz/stream/s-2/{episode_embed_id}/{sub|dub}",
+      "params": {"episode_embed_id": "from /anikoto/series/{id}", "lang": "sub|dub"},
+      "status": 200,
+      "source": "embed_url returned by https://helloanime.in/anikoto/series/{id}"
+    }
+  ],
+  "hindi_direct_streaming": {
+    "cdn_base": "https://hugh.cdn.rumble.cloud/video/",
+    "quality_codes": {"240": "oaa", "360": "baa", "480": "caa", "720": "gaa", "1080": "haa"},
+    "hls_pattern": "https://hugh.cdn.rumble.cloud/video/{dataId}.{code}.tar?r_file=chunklist.m3u8&r_type=application%2Fvnd.apple.mpegurl&r_range={start-end}",
+    "hls_notes": "Take {start-end} for the desired resolution from data.ranges (e.g. 125084672-125094078 for 480p). Playlist contains relative segment URLs like {basename}.{code}.tar?r_file=media-0.ts&r_type=video%2Fmp2t&r_range=... resolved against the dataId directory; segments return 200 video/mp2t.",
+    "mp4_pattern": "https://hugh.cdn.rumble.cloud/video/{dataId}.{code}.mp4",
+    "mp4_notes": "For format=MP4, qualities are ordered [240,360,480,720,1080] up to data.qid; supports HTTP Range (206 video/mp4).",
+    "verified_hls_example": {
+      "api": "https://blakiteapi.xyz/api/get.php?id=1-1&tmdbId=105869",
+      "title": "First Dragon (Hindi Dubbed) S1E1",
+      "playlist_480p": "https://hugh.cdn.rumble.cloud/video/fwe2/91/s8/2/y/4/h/3/y4h3A.caa.tar?r_file=chunklist.m3u8&r_type=application%2Fvnd.apple.mpegurl&r_range=125084672-125094078",
+      "segment_0_480p": "https://hugh.cdn.rumble.cloud/video/fwe2/91/s8/2/y/4/h/3/y4h3A.caa.tar?r_file=media-0.ts&r_type=video%2Fmp2t&r_range=512-1224203"
+    },
+    "verified_mp4_example": {
+      "api": "https://blakiteapi.xyz/api/get.php?tmdbId=012477",
+      "title": "Grave of the Fireflies (Hindi Fan Dubbed)",
+      "mp4_480p": "https://hugh.cdn.rumble.cloud/video/fww1/28/s8/2/m/i/Y/t/miYty.caa.mp4"
+    }
+  },
+  "player_and_download_routes": [
+    "GET https://blakiteapi.xyz/embed/{tmdbId} (movie)",
+    "GET https://blakiteapi.xyz/embed/{tmdbId}/{season}-{episode} (series)",
+    "GET https://blakiteapi.xyz/stream/{tmdbId} (movie)",
+    "GET https://blakiteapi.xyz/stream/{tmdbId}/{season}-{episode} (series)",
+    "GET https://blakiteapi.xyz/download/{tmdbId} (movie)",
+    "GET https://blakiteapi.xyz/download/{tmdbId}/{season}-{episode} (series)",
+    "GET https://blakiteapi.xyz/download.php?slug={slug}&did={dataId}",
+    "GET https://blakiteapi.xyz/watch/player.js",
+    "GET https://rubyvidhub.com/embed-{EID}.html?streamrurucy=true (legacy Ruby server)",
+    "GET https://blakitehindifandubbed.blogspot.com?slug={slug}&eid={EID} (legacy download)",
+    "GET https://hugh.cdn.rumble.cloud/video/{dataId} (CDN media base from player.js)"
+  ],
+  "site_routes": [
+    "/",
+    "/language.html?language={ORG|FanDub|EngSub|EngDub|HindiSub}",
+    "/movie.html",
+    "/ongoing.html?label={A-Z|#}",
+    "/search?q={query}",
+    "/search.html?q={query}",
+    "/streaming.html?type={Movie|Series|Drama}&id={tmdbId}&s={season}&episode={ep}&src={English|blakite}",
+    "/?label={label}",
+    "/?section={genre|language|updated}",
+    "/anikoto/"
+  ],
+  "blogger_feed_endpoints_legacy": [
+    "/feeds/posts/default?alt=json-in-script&max-results=150",
+    "/feeds/posts/default/-/{label}?alt=json-in-script&max-results={n}",
+    "/feeds/posts/summary?max-results=0&alt=json-in-script&callback=readLucky",
+    "/feeds/posts/summary?start-index={n}&max-results={m}&alt=json-in-script",
+    "https://www.helloanime.in/feeds/posts/default",
+    "https://www.helloanime.in/feeds/posts/default?alt=rss",
+    "https://www.blogger.com/feeds/8226683584359539135/posts/default",
+    "https://www.helloanime.in/feeds/6537620522576784753/comments/default"
+  ],
+  "notes": [
+    "English mode = Anikoto API (/anikoto/*), Hindi mode = Blakite API (blakiteapi.xyz/api/getAllAnime.php).",
+    "Hello Anime is a Blogger-hosted site; /feeds/* paths currently return the SPA home HTML on helloanime.in and 522 on www.helloanime.in.",
+    "anikoto_domains from /anikoto/series/{id}: anikototv.to, anikoto.cz.",
+    "Hindi catalog languages in getAllAnime.php: 'ORG' (Hindi Dubbed), 'Fandub'/'Fandub' (Hindi Fan Dubbed), 'Hindi Subbed'; non-Hindi: 'English Dubbed', 'English Subbed'.",
+    "Series season map: data.series[tmdbId].seasons[season].rid maps episode number -> legacy rid; however /api/get.php expects id={season}-{episode} (e.g. 1-1), not the rid."
+  ]
+}
