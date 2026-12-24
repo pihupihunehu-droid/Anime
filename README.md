@@ -21,7 +21,7 @@ flowchart LR
   Client -->|media request| CDN[hugh.cdn.rumble.cloud]
 ```
 
-The addon is stateless. Catalog data is cached in memory for 30 minutes and resolved stream metadata for 5 minutes; no database or persistent storage is used.
+The addon is stateless. Catalog data and resolved stream metadata are cached in memory for 5 minutes, and all HTTP responses use `Cache-Control: max-age=300, public` (except `/healthz`, which is `no-store`). No database or persistent storage is used.
 
 ## Technology Stack
 

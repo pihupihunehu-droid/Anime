@@ -65,7 +65,7 @@ const SOURCE_BY_CATALOG = {
 
 builder.defineCatalogHandler(async ({ type, id, extra = {} }) => {
   const source = SOURCE_BY_CATALOG[id]
-  if (!source) return { metas: [], cacheMaxAge: 600 }
+  if (!source) return { metas: [], cacheMaxAge: 300 }
 
   let items = (await blakite.getCatalog()).filter((it) => it.source === source && it.type === type)
 
@@ -87,18 +87,18 @@ builder.defineCatalogHandler(async ({ type, id, extra = {} }) => {
   }
 
   const skip = Math.max(0, parseInt(extra.skip, 10) || 0)
-  return { metas: items.slice(skip, skip + 100).map(blakite.toMetaPreview), cacheMaxAge: 600 }
+  return { metas: items.slice(skip, skip + 100).map(blakite.toMetaPreview), cacheMaxAge: 300 }
 })
 
 builder.defineMetaHandler(async ({ type, id }) => {
   const item = await blakite.getById(type, id)
   if (!item) throw new Error('Meta not found')
-  return { meta: blakite.toMeta(item), cacheMaxAge: 60 }
+  return { meta: blakite.toMeta(item), cacheMaxAge: 300 }
 })
 
 builder.defineStreamHandler(async ({ type, id }) => {
   const streams = await blakite.getStreams(type, id)
-  return { streams, cacheMaxAge: 600 }
+  return { streams, cacheMaxAge: 300 }
 })
 
 const addon = builder.getInterface()
@@ -118,7 +118,7 @@ app.get('/healthz', (_, res) => {
 })
 
 app.use((_, res, next) => {
-  if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'max-age=3600, public')
+  if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'max-age=300, public')
   next()
 })
 
