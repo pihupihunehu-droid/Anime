@@ -65,7 +65,7 @@ const SOURCE_BY_CATALOG = {
 
 builder.defineCatalogHandler(async ({ type, id, extra = {} }) => {
   const source = SOURCE_BY_CATALOG[id]
-  if (!source) return { metas: [], cacheMaxAge: 3600 }
+  if (!source) return { metas: [], cacheMaxAge: 600 }
 
   let items = (await blakite.getCatalog()).filter((it) => it.source === source && it.type === type)
 
@@ -87,13 +87,13 @@ builder.defineCatalogHandler(async ({ type, id, extra = {} }) => {
   }
 
   const skip = Math.max(0, parseInt(extra.skip, 10) || 0)
-  return { metas: items.slice(skip, skip + 100).map(blakite.toMetaPreview), cacheMaxAge: 3600 }
+  return { metas: items.slice(skip, skip + 100).map(blakite.toMetaPreview), cacheMaxAge: 600 }
 })
 
 builder.defineMetaHandler(async ({ type, id }) => {
   const item = await blakite.getById(type, id)
   if (!item) throw new Error('Meta not found')
-  return { meta: blakite.toMeta(item), cacheMaxAge: 3600 }
+  return { meta: blakite.toMeta(item), cacheMaxAge: 60 }
 })
 
 builder.defineStreamHandler(async ({ type, id }) => {
